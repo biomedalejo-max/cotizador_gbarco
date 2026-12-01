@@ -6,11 +6,11 @@ from buscador import (
     descargar_foto_garantizada
 )
 from generador_oferta import (
-    generar_documento_oferta,
-    formato_cop
+    generar_documento_oferta
 )
 from generador_pdf import (
-    generar_documento_pdf
+    generar_documento_pdf,
+    formato_moneda
 )
 
 st.set_page_config(
@@ -28,6 +28,16 @@ with st.sidebar:
 
 st.title("📋 Cotizador G. BARCO S.A.")
 st.caption("Generador ágil de ofertas comerciales")
+
+# SELECTOR DE MONEDA
+col_m1, col_m2 = st.columns([1, 1])
+with col_m1:
+    moneda_opcion = st.radio(
+        "💵 Moneda de la cotización:",
+        ["COP ($ Pesos)", "USD (US$ Dólares)"],
+        horizontal=True
+    )
+tipo_moneda = "USD" if "USD" in moneda_opcion else "COP"
 
 if "productos" not in st.session_state:
     st.session_state.productos = [{
@@ -83,6 +93,10 @@ with st.expander("📌 1. Datos del Cliente y Oferta", expanded=True):
 # 2. PRODUCTOS
 st.markdown("### 📦 2. Equipos a Cotizar")
 
+# Paso de precio según la moneda
+paso_precio = 100.0 if tipo_moneda == "USD" else 500000.0
+etiqueta_precio = f"Precio Unitario ({tipo_moneda} sin IVA):"
+
 for i, prod in enumerate(st.session_state.productos):
     st.markdown(f"--- \n#### Ítem #{i+1}")
     prod["referencia"] = st.text_input(
@@ -108,10 +122,10 @@ for i, prod in enumerate(st.session_state.productos):
         )
     with col_p:
         prod["precio_unitario"] = st.number_input(
-            f"Precio Unitario (COP sin IVA):",
+            etiqueta_precio,
             min_value=0.0,
             value=float(prod["precio_unitario"]),
-            step=500000.0,
+            step=paso_precio,
             key=f"prec_{i}"
         )
 
@@ -209,7 +223,7 @@ with col_del:
 
 # 3. RESUMEN FINANCIERO
 st.markdown("---")
-st.markdown("### 💰 Resumen Financiero")
+st.markdown(f"### 💰 Resumen Financiero ({tipo_moneda})")
 subtotal = sum(
     p["cantidad"] * p["precio_unitario"]
     for p in st.session_state.productos
@@ -218,17 +232,22 @@ iva = subtotal * 0.19
 total = subtotal + iva
 
 c1, c2, c3 = st.columns(3)
-c1.metric("Subtotal", formato_cop(subtotal))
-c2.metric("IVA 19%", formato_cop(iva))
-c3.metric("Total Oferta", formato_cop(total))
+c1.metric("Subtotal", formato_moneda(subtotal, tipo_moneda))
+c2.metric("IVA 19%", formato_moneda(iva, tipo_moneda))
+c3.metric("Total Oferta", formato_moneda(total, tipo_moneda))
 
 # 4. CONDICIONES COMERCIALES
 st.markdown("---")
 st.markdown("### 📋 4. Condiciones Comerciales")
 
-# Toma la garantía y visitas del primer equipo como base
 gar_base = st.session_state.productos[0].get("garantia", "12 meses")
 vis_base = st.session_state.productos[0].get("visitas", "2 visitas/año")
+
+validez_defecto = (
+    "Dólares americanos (USD) / Hasta 30 días."
+    if tipo_moneda == "USD"
+    else "Pesos colombianos / Hasta 30 días."
+)
 
 col_ent, col_val = st.columns(2)
 with col_ent:
@@ -239,7 +258,7 @@ with col_ent:
 with col_val:
     validez = st.text_input(
         "📅 Validez de la Oferta:",
-        value="Pesos colombianos / Hasta 30 días."
+        value=validez_defecto
     )
 
 col_pag, col_ins = st.columns(2)
@@ -254,7 +273,6 @@ with col_ins:
         value="Los equipos se entregarán instalados y funcionando a entera satisfacción en la ciudad de compra."
     )
 
-# Casillas abiertas para Garantía y Mantenimiento
 garantia_texto = st.text_input(
     "🛡️ Texto de Garantía:",
     value=f"{gar_base.capitalize()} contra defectos de fabricación exclusivamente."
@@ -280,6 +298,7 @@ if st.button("📄 GENERAR COTIZACIÓN FINAL", type="primary", use_container_wid
                 "nit": nit,
                 "contacto": contacto,
                 "ciudad_cliente": ciudad_cliente,
+                "moneda": tipo_moneda,
                 "validez": validez,
                 "entrega": entrega,
                 "forma_pago": forma_pago,
