@@ -20,7 +20,9 @@ from reportlab.lib.enums import (
     TA_LEFT
 )
 
-def formato_cop(valor: float) -> str:
+def formato_moneda(valor: float, moneda: str = "COP") -> str:
+    if moneda == "USD":
+        return f"US$ {valor:,.2f}"
     return f"$ {valor:,.0f}".replace(",", ".")
 
 def generar_documento_pdf(
@@ -37,6 +39,7 @@ def generar_documento_pdf(
         bottomMargin=24
     )
 
+    moneda = datos_oferta.get("moneda", "COP")
     estilos = getSampleStyleSheet()
     
     style_oferta = ParagraphStyle(
@@ -165,7 +168,7 @@ def generar_documento_pdf(
     cli = datos_oferta.get('cliente', '').upper()
     nit = datos_oferta.get('nit', '')
     con = datos_oferta.get('contacto', '')
-    ciu = datos_oferta.get('ciudad_cliente', 'La Ciudad')
+    ciu = datos_oferta.get('ciudad_cliente', 'Pereira')
     
     texto_cliente = f"""
     <b>SEÑORES:</b><br/>
@@ -186,7 +189,7 @@ def generar_documento_pdf(
     story.append(Paragraph(saludo_txt, style_saludo))
     story.append(Spacer(1, 12))
 
-    # 3. TABLA DE PRODUCTOS
+    # 3. TABLA PRODUCTOS
     story.append(Paragraph(
         "<b>Descripción de los productos:</b>",
         style_clausula_t
@@ -199,7 +202,7 @@ def generar_documento_pdf(
         Paragraph("Referencia", style_th),
         Paragraph("Descripción", style_th),
         Paragraph("Cant.", style_th),
-        Paragraph("P. Unitario", style_th),
+        Paragraph(f"P. Unit ({moneda})", style_th),
         Paragraph("IVA 19%", style_th),
         Paragraph("Subtotal", style_th),
         Paragraph("Garantía", style_th),
@@ -239,9 +242,9 @@ def generar_documento_pdf(
             Paragraph(str(prod.get("referencia", "")), style_td_c),
             Paragraph(str(prod.get("descripcion", "")), style_td),
             Paragraph(str(cant), style_td_c),
-            Paragraph(formato_cop(p_u), style_td_c),
-            Paragraph(formato_cop(iva), style_td_c),
-            Paragraph(formato_cop(sub), style_td_c),
+            Paragraph(formato_moneda(p_u, moneda), style_td_c),
+            Paragraph(formato_moneda(iva, moneda), style_td_c),
+            Paragraph(formato_moneda(sub, moneda), style_td_c),
             Paragraph(gar_prod, style_td_c),
             Paragraph(vis_prod, style_td_c)
         ]
@@ -265,15 +268,15 @@ def generar_documento_pdf(
     data_resumen = [
         [
             Paragraph("<b>SUBTOTAL:</b>", style_td),
-            Paragraph(formato_cop(subtotal_gral), style_td_c)
+            Paragraph(formato_moneda(subtotal_gral, moneda), style_td_c)
         ],
         [
             Paragraph("<b>IVA (19%):</b>", style_td),
-            Paragraph(formato_cop(iva_gral), style_td_c)
+            Paragraph(formato_moneda(iva_gral, moneda), style_td_c)
         ],
         [
             Paragraph("<b>TOTAL OFERTA:</b>", style_td),
-            Paragraph(f"<b>{formato_cop(tot_gral)}</b>", style_td_bold)
+            Paragraph(f"<b>{formato_moneda(tot_gral, moneda)}</b>", style_td_bold)
         ]
     ]
     t_resumen = Table(data_resumen, colWidths=[100, 95], hAlign='RIGHT')
@@ -287,7 +290,7 @@ def generar_documento_pdf(
     story.append(t_resumen)
     story.append(Spacer(1, 16))
 
-    # 5. CONDICIONES COMERCIALES (100% DEFINIDAS POR EL USUARIO)
+    # 5. CONDICIONES COMERCIALES DINÁMICAS
     val_txt = datos_oferta.get(
         "validez",
         "Pesos colombianos / Hasta 30 días."
@@ -302,15 +305,15 @@ def generar_documento_pdf(
     )
     ins_txt = datos_oferta.get(
         "instalacion",
-        "Los equipos se entregarán instalados y funcionando en la ciudad de compra."
+        "Los equipos se entregarán instalados y funcionando a entera satisfacción en la ciudad de compra."
     )
     gar_txt = datos_oferta.get(
         "garantia_texto",
         "Doce (12) meses contra defectos de fabricación exclusivamente."
     )
-    mant_txt = datos_oferta.get(
-        "mantenimiento_texto",
-        "Dos (2) visitas anuales de mantenimiento preventivo durante la garantía."
+    mant_prev = datos_oferta.get(
+        "mantenimiento_preventivo",
+        "Dos (2) visitas anuales durante la vigencia de la garantía."
     )
 
     condiciones = [
@@ -319,8 +322,9 @@ def generar_documento_pdf(
         ("FORMA DE PAGO", pag_txt),
         ("GARANTÍA", gar_txt),
         ("INSTALACIÓN", ins_txt),
-        ("MANTENIMIENTO", mant_txt),
-        ("CAPACITACIÓN", "Ilimitada durante la vida útil del equipo.")
+        ("MANTENIMIENTO PREVENTIVO", mant_prev),
+        ("MANTENIMIENTO CORRECTIVO", "Ilimitado durante la vigencia de la garantía."),
+        ("ENTRENAMIENTO Y CAPACITACIÓN", "Ilimitada durante la vida útil del equipo.")
     ]
 
     for tit, cont in condiciones:
