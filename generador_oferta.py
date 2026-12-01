@@ -9,7 +9,9 @@ from docx.enum.table import (
 from docx.oxml import parse_xml
 from docx.oxml.ns import nsdecls
 
-def formato_cop(valor: float) -> str:
+def formato_moneda(valor: float, moneda: str = "COP") -> str:
+    if moneda == "USD":
+        return f"US$ {valor:,.2f}"
     return f"$ {valor:,.0f}".replace(",", ".")
 
 def aplicar_estilo_encabezado(celda, texto):
@@ -50,6 +52,7 @@ def generar_documento_oferta(
     ruta_salida: str
 ):
     doc = Document()
+    moneda = datos_oferta.get("moneda", "COP")
     
     for section in doc.sections:
         section.top_margin = Inches(0.8)
@@ -107,7 +110,7 @@ def generar_documento_oferta(
     columnas = [
         "Imagen", "Ítem", "Referencia",
         "Descripción / Características",
-        "Cant.", "Precio Unitario", "IVA 19%",
+        "Cant.", f"Precio Unitario ({moneda})", "IVA 19%",
         "Subtotal", "Garantía", "Visitas/Año"
     ]
     tabla = doc.add_table(
@@ -155,9 +158,9 @@ def generar_documento_oferta(
         row[2].text = str(prod.get("referencia", ""))
         row[3].text = str(prod.get("descripcion", ""))
         row[4].text = str(cant)
-        row[5].text = formato_cop(p_unit)
-        row[6].text = formato_cop(iva_item)
-        row[7].text = formato_cop(sub_item)
+        row[5].text = formato_moneda(p_unit, moneda)
+        row[6].text = formato_moneda(iva_item, moneda)
+        row[7].text = formato_moneda(sub_item, moneda)
         row[8].text = str(
             prod.get("garantia", "12 meses")
         )
@@ -184,9 +187,9 @@ def generar_documento_oferta(
 
     tot_general = subtotal_general + iva_general
     res_data = [
-        ("SUBTOTAL:", formato_cop(subtotal_general)),
-        ("IVA (19%):", formato_cop(iva_general)),
-        ("TOTAL OFERTA:", formato_cop(tot_general))
+        ("SUBTOTAL:", formato_moneda(subtotal_general, moneda)),
+        ("IVA (19%):", formato_moneda(iva_general, moneda)),
+        ("TOTAL OFERTA:", formato_moneda(tot_general, moneda))
     ]
 
     for i, (k, v) in enumerate(res_data):
@@ -205,7 +208,7 @@ def generar_documento_oferta(
 
     doc.add_paragraph().paragraph_format.space_after = Pt(14)
 
-    # 5. CONDICIONES COMERCIALES (DINÁMICAS)
+    # 5. CONDICIONES COMERCIALES DINÁMICAS
     val_txt = datos_oferta.get(
         "validez",
         "Pesos colombianos / Hasta 30 días."
